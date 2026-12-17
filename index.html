@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>NE 센서 설치 등록</title>
+<meta name="x-search" content="작업자용 센서 설치 등록 앱: 센서 라벨 사진과 호차 메시지를 올리면 사진에서 품번과 S/N을 읽어 연결된 구글 시트의 해당 행 비고 칸에 장착 차량을 바로 기입한다. 왼쪽은 등록 화면, 오른쪽은 해당 구역의 시트 행이 실시간으로 보인다. 자산 관리, 시리얼 번호 등록, 설치 이력 앱.">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700;800&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#151515,#ece8e2);--sub:light-dark(#5d5a55,#a39e96);--panel:light-dark(#fff,#221f1c);--line:light-dark(#d6d2cb,#3a3531);--brick:#c8371e;--blue:#1f6feb;--ok:light-dark(#e3f1e6,#1d3324);--okInk:light-dark(#1c6b35,#8fd3a3);--wr:light-dark(#fff4e5,#3a2a12);--wrInk:light-dark(#7a3e00,#f5c487);--er:light-dark(#fdecea,#3b1715);--erInk:light-dark(#9b1c1c,#f3a39b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{max-width:1240px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 14px 6px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:end}
+.top h1{font-size:clamp(22px,4.5vw,42px);line-height:1.1;margin:0;font-weight:800}
+@media(max-width:860px){.status{font-size:13px;width:100%}.lnk{margin-left:auto}}
+.status{font-size:14px;color:var(--sub);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.dot{width:10px;height:10px;border-radius:50%;background:#9ca3af;flex:none}
+.dot.on{background:#16a34a}.dot.bad{background:var(--brick)}
+.lnk{color:var(--sub);font-size:14px}
+</style>
+<div class="top">
+  <h1>NE 센서 설치 등록</h1>
+  <div class="status"><span class="dot" id="dot"></span><span id="stat">시트 연결 준비 중…</span><span id="aiStat"></span>
+    <button id="reload" class="mini">새로고침</button>
+    <a class="lnk" href="https://docs.google.com/spreadsheets/d/1vCePXa1RnEQoaqnT6A5QGX95SsxvEAF34w550HcjEFI/edit">시트 열기</a></div>
+</div>
+
+<style>
+.stage{max-width:1240px;margin:0 auto;padding:8px 12px calc(40px + env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:12px}
+.who{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.who b{font-size:17px}
+.who .mini{flex:none}
+@media(max-width:860px){.btn{min-height:52px;font-size:17px}.l{font-size:14px}}
+.l{display:block;font-size:13px;color:var(--sub);margin:12px 0 6px}
+.l:first-child{margin-top:0}
+input[type=text]{width:100%;padding:11px 12px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.btn{display:block;width:100%;padding:13px;min-height:46px;font-weight:700;border:0;border-radius:8px;background:var(--blue);color:#fff;cursor:pointer;text-align:center}
+.btn.g{background:transparent;color:var(--blue);border:1px solid var(--blue)}
+.btn.w{background:#b54708}
+.btn:disabled{opacity:.45;cursor:default}
+.mini{padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);font-size:13px;cursor:pointer;min-height:32px}
+:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+#pv{width:100%;border-radius:8px;margin-top:10px;display:none;background:#000;max-height:300px;object-fit:contain}
+.cand{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;cursor:pointer}
+.cand.sel{border-color:var(--blue);background:light-dark(#eef4ff,#16233a)}
+.cand input{margin-top:4px;width:18px;height:18px;flex:none}
+.sn{font-weight:700;font-family:ui-monospace,Menlo,monospace}
+.meta{font-size:13px;color:var(--sub)}
+.cur{font-size:13px;color:var(--wrInk);margin-top:3px}
+.badge{font-size:11px;padding:2px 6px;border-radius:6px;background:var(--ok);color:var(--okInk);margin-left:6px;font-weight:600}
+.row2{display:flex;gap:8px}.row2>*{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{padding:6px 10px;border-radius:16px;background:transparent;font-size:13px;border:1px solid var(--line);cursor:pointer}
+.chip.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.chips.cam{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.chips.cam .chip{border-radius:8px;padding:12px 8px;font-size:15px;font-weight:600;min-height:46px}
+.req{color:var(--brick);font-weight:700}
+.val{font-family:ui-monospace,Menlo,monospace;background:#111827;color:#d1fae5;padding:11px;border-radius:8px;margin:14px 0;font-size:14px;overflow-wrap:anywhere}
+.msg{padding:11px 12px;border-radius:8px;margin-bottom:12px;font-size:14px;line-height:1.5}
+.msg.ok{background:var(--ok);color:var(--okInk)}.msg.wr{background:var(--wr);color:var(--wrInk)}.msg.er{background:var(--er);color:var(--erInk)}
+.hid{display:none!important}
+.spin{display:inline-block;width:15px;height:15px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes r{to{transform:rotate(360deg)}}
+details summary{font-size:13px;color:var(--sub);cursor:pointer}
+pre{white-space:pre-wrap;font-size:12px;background:light-dark(#f6f8fa,#1a1816);padding:8px;border-radius:6px;margin:6px 0 0}
+</style>
+<div class="stage">
+<div>
+  <div id="flash"></div>
+  <div class="card" id="s1">
+    <label class="l" for="worker">작업자</label>
+    <div class="who" id="whoView"><b id="whoName">확인 중…</b><button type="button" class="mini" id="whoEdit">변경</button></div>
+    <input type="text" id="worker" placeholder="이름" class="hid">
+    <label class="l" for="message">메시지</label>
+    <input type="text" id="message" placeholder="예) 26호차 윈드쉴드 카메라">
+    <label class="l" for="file">라벨 사진</label>
+    <label class="btn g" for="file">사진 찍기 / 선택</label>
+    <input type="file" id="file" accept="image/*" capture="environment" class="hid">
+    <img id="pv" alt="센서 라벨 사진">
+    <div style="height:12px"></div>
+    <button class="btn" id="go" disabled>S/N 찾기</button>
+    <details style="margin-top:12px" id="manBox">
+      <summary>사진이 안 읽히면 S/N 직접 입력</summary>
+      <div class="row2" style="margin-top:8px">
+        <input type="text" id="manual" placeholder="예) 26G010046">
+        <button class="btn g" id="manGo" style="flex:0 0 80px">검색</button>
+      </div>
+    </details>
+  </div>
+
+  <div class="card hid" id="s2">
+    <div class="meta" id="info"></div>
+    <label class="l">어느 센서인가요?</label>
+    <div id="cands"></div>
+    <div class="row2">
+      <div><label class="l" for="carNo">호차</label><input type="text" id="carNo" inputmode="numeric"></div>
+      <div><label class="l" for="carCode">차량 코드</label><input type="text" id="carCode"></div>
+    </div>
+    <label class="l" for="pos" id="posLabel">장착 위치 (선택)</label>
+    <div class="chips" id="chips"></div>
+    <input type="text" id="pos" placeholder="직접 입력·수정 (예: 전방 윈드쉴드)" style="margin-top:8px">
+    <div class="val" id="val"></div>
+    <div id="confirm"></div>
+    <button class="btn" id="commit">시트에 기입</button>
+    <details style="margin-top:12px"><summary>사진에서 읽은 글자</summary><pre id="raw"></pre></details>
+  </div>
+
+  <div class="card hid" id="s3">
+    <div id="done"></div>
+    <button class="btn" id="next">같은 차량 다음 센서 등록</button>
+    <div style="height:8px"></div>
+    <button class="btn g" id="reset">처음부터</button>
+  </div>
+</div>
+
+<style>
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.sh-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;padding:14px 16px;border-bottom:2px solid var(--ink)}
+.sh-h b{font-size:20px}
+.sh-h span{font-size:13px;color:var(--sub)}
+.tw{max-height:680px;overflow:auto}
+.shToggle{display:none}
+@media(max-width:860px){.shToggle{display:block;margin:4px 0 10px}.sheet.fold .tw{display:none}.tw{max-height:420px}th,td{padding:6px 8px;font-size:13px}td.s{white-space:normal;overflow-wrap:anywhere}}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{position:sticky;top:0;background:var(--panel);text-align:left;font-weight:700;padding:8px 10px;border-bottom:1px solid var(--ink);font-size:13px}
+td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{color:var(--sub);font-variant-numeric:tabular-nums;width:56px}
+td.s{font-family:ui-monospace,Menlo,monospace;white-space:nowrap}
+tr.tgt td{background:light-dark(#fbe9e5,#3a1f19)}
+tr.tgt td.f{box-shadow:inset 0 0 0 2px var(--brick)}
+tr.hit td{background:var(--ok)}
+tr.hit td.f{color:var(--okInk);font-weight:700}
+.empty{padding:40px 16px;color:var(--sub);text-align:center}
+</style>
+<div>
+<button type="button" class="btn g shToggle" id="shT">시트 미리보기 펼치기</button>
+<div class="sheet fold" id="sheetBox">
+  <div class="sh-h"><b id="shName">시트</b><span id="shTitle">센서를 찾으면 해당 구역이 여기에 보입니다</span></div>
+  <div class="tw" id="tw"><div class="empty" id="empty">시트를 불러오는 중…</div>
+    <table class="hid" id="tbl"><thead><tr><th>행</th><th>S/N</th><th>입고일</th><th>비고 (F열)</th><th>작업자</th></tr></thead><tbody id="tb"></tbody></table>
+  </div>
+</div>
+</div>
+</div>
+
+<script>
+const CONFIG={COL_NAME:2,COL_SN:4,COL_CAR:6};
+/* ===================== 순수 로직 (테스트 가능) ===================== */
+
+/** 대문자화 + 영숫자만 + OCR 혼동문자(O→0, I→1) 통일 */
+function norm(s) {
+  return String(s || '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/I/g, '1');
+}
+
+/** "26G010051 - 26G030066", "007794 / 00721460" 같은 셀을 개별 S/N으로 분리 */
+function splitSerials(cell) {
+  return String(cell || '')
+    .split(/\s+[-\/]\s+|\s*\/\s*|\n/)
+    .map(s => s.trim())
+    .filter(s => s && s !== '-' && norm(s).length >= 3);
+}
+
+/** 품명 셀에서 품번처럼 생긴 토큰 추출 (예: 992M0NA000, ACA08S026X, 992M0) */
+function sectionTokens(label) {
+  const toks = new Set();
+  String(label || '').toUpperCase().split(/[\s\n()]+/).forEach(raw => {
+    const n = norm(raw);
+    if (n.length >= 5 && /\d/.test(n) && /[A-Z]/.test(n)) toks.add(n);
+    raw.split('-').forEach(part => {
+      const m = norm(part);
+      if (m.length >= 4 && /\d/.test(m)) toks.add(m);
+    });
+  });
+  return Array.from(toks);
+}
+
+/** 시트 값(2D) → 행 객체 목록. 품명은 구역 첫 행에만 있으므로 아래로 이어 붙임 */
+function parseSheetValues(sheetName, values) {
+  const out = [];
+  let section = '';
+  let category = '';
+  for (let i = 1; i < values.length; i++) {          // 1행은 헤더
+    const r = values[i];
+    const a = String(r[0] || '').trim();
+    const b = String(r[CONFIG.COL_NAME - 1] || '').trim();
+    if (a) category = a;
+    if (b) section = b;
+    const sn = String(r[CONFIG.COL_SN - 1] || '').trim();
+    const serials = splitSerials(sn);
+    if (!serials.length) continue;
+    out.push({
+      sheet: sheetName, row: i + 1, sn: sn, serials: serials,
+      section: section, category: category,
+      car: String(r[CONFIG.COL_CAR - 1] || '').trim(),
+    });
+  }
+  return out;
+}
+
+/** 기존 비고들에서 "N호차(Cxxx)" 관계 학습 */
+function buildCarMap(rows) {
+  const counts = {};
+  rows.forEach(r => {
+    const re = /(\d+)\s*호차\s*\(\s*(C\d{2,4})\s*\)/gi;
+    let m;
+    while ((m = re.exec(r.car))) {
+      const no = Number(m[1]), code = m[2].toUpperCase();
+      counts[no] = counts[no] || {};
+      counts[no][code] = (counts[no][code] || 0) + 1;
+    }
+  });
+  const map = {};
+  Object.keys(counts).forEach(no => {
+    map[no] = Object.keys(counts[no]).sort((x, y) => counts[no][y] - counts[no][x])[0];
+  });
+  return map;
+}
+
+/** "26호차 윈드쉴드 카메라" → {no:26, code:'C126'} */
+function parseCar(message, carMap) {
+  const s = String(message || '');
+  let m = s.match(/(\d+)\s*호\s*차/) || s.match(/^\s*(\d{1,3})\b/);
+  const c = s.match(/\bC\s*(\d{2,4})\b/i);
+  if (!m && !c) return null;
+  const no = m ? Number(m[1]) : null;
+  let code = c ? 'C' + c[1] : (no != null && carMap[no]) || '';
+  return { no: no, code: code };
+}
+
+function formatCarValue(prefix, no, code, position) {
+  let v = prefix + ' ' + no + '호차';
+  if (code) v += '(' + String(code).toUpperCase() + ')';
+  if (position) v += ' ' + String(position).trim();
+  return v;
+}
+
+/** 편집거리 ≤1 여부 (치환/삽입/삭제) */
+function within1_(a, b) {
+  if (a === b) return true;
+  const la = a.length, lb = b.length;
+  if (Math.abs(la - lb) > 1) return false;
+  let i = 0, j = 0, diff = 0;
+  while (i < la && j < lb) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++diff > 1) return false;
+    if (la > lb) i++; else if (lb > la) j++; else { i++; j++; }
+  }
+  return diff + (la - i) + (lb - j) <= 1;
+}
+
+/** OCR이 자주 헷갈리는 글자를 한 갈래로 (O/D/Q→0, I/L→1, Z→2, S→5, B→8, G→6) */
+function loose_(s) {
+  return norm(s).replace(/[DQ]/g, '0').replace(/L/g, '1').replace(/Z/g, '2').replace(/S/g, '5').replace(/B/g, '8').replace(/G/g, '6');
+}
+
+/** 한국어 키워드 표기 차이 흡수 */
+function normKo_(s) {
+  return String(s || '').replace(/쉴/g, '실').replace(/\s+/g, '').toUpperCase();
+}
+
+const KO_KEYWORDS_ = ['윈드실드', '후측방', '전측방', '전방', '후방', '광각', '실내', '룸미러', 'B필러',
+  '라이다', 'NAS', 'SSD', 'GNSS', '안테나', '이더넷', '스위치', '탭', '태블릿', '모니터', '팬',
+  '키보드', '허브', 'THOR', 'EDGE', '좌', '우', 'LH', 'RH'];
+
+/**
+ * 텍스트(OCR/바코드/수동입력)와 메시지로 후보 행을 점수화해 정렬
+ * 점수: S/N 일치(정확 100 / 1글자 차이 40) + 품번 토큰 일치(각 30) + 메시지 키워드(각 8) + 미기입 행 +5
+ */
+function findCandidates(rows, text, message) {
+  const T = String(text || '').toUpperCase();
+  const tokens = T.split(/[^0-9A-Z\-]+/).filter(Boolean);
+  const normTokens = new Set();
+  tokens.forEach(t => {
+    normTokens.add(norm(t));
+    t.split('-').forEach(p => normTokens.add(norm(p)));
+  });
+  const flat = norm(T);
+  const looseTokens = new Set(Array.from(normTokens).map(loose_));
+  const flatLoose = loose_(T);
+  const msg = normKo_(message);
+  const msgKeys = KO_KEYWORDS_.filter(k => msg.indexOf(normKo_(k)) >= 0);
+
+  const scored = [];
+  rows.forEach(r => {
+    let best = 0, matched = '';
+    r.serials.forEach(s => {
+      const n = norm(s);
+      if (!n) return;
+      let sc = 0;
+      if (normTokens.has(n)) sc = n.length >= 5 ? 100 : 60;   // 4자리 이하 짧은 S/N은 오탐 가능성 → 낮게
+      else if (n.length >= 7 && flat.indexOf(n) >= 0) sc = 95;     // 하이픈/공백 끊김
+      else if (n.length >= 7 && looseTokens.has(loose_(n))) sc = 90; // OCR 혼동문자(Z/2, S/5, B/8 …)
+      else if (n.length >= 8 && flatLoose.indexOf(loose_(n)) >= 0) sc = 88;
+      else if (n.length >= 8) {
+        for (const t of normTokens) { if (t.length >= 7 && within1_(n, t)) { sc = 40; break; } }
+      }
+      if (sc > best) { best = sc; matched = s; }
+    });
+    if (!best) return;
+
+    let score = best;
+    const secToks = sectionTokens(r.section);
+    const hitToks = secToks.filter(t => flat.indexOf(t) >= 0);
+    score += Math.min(hitToks.length, 3) * 30;
+    const secKo = normKo_(r.section + ' ' + r.category);
+    const hitKo = msgKeys.filter(k => secKo.indexOf(normKo_(k)) >= 0);
+    score += hitKo.length * 8;
+    if (!r.car) score += 5;
+
+    scored.push({
+      sheet: r.sheet, row: r.row, serial: matched, sn: r.sn,
+      section: r.section, sectionLabel: r.section.replace(/\n/g, ' / '),
+      category: r.category, current: r.car,
+      exact: best >= 95, partHits: hitToks, score: score,
+      positions: positionSuggestions_(rows, r),
+    });
+  });
+  scored.sort((a, b) => b.score - a.score);
+  // 정확 일치가 있으면 1글자 차이 후보는 버림
+  const hasExact = scored.some(c => c.exact);
+  return scored.filter(c => !hasExact || c.exact).slice(0, 8);
+}
+
+/** 같은 구역의 기존 기입값에서 위치 문구(예: "전방 윈드쉴드") 추천 */
+function positionSuggestions_(rows, target) {
+  const cnt = {};
+  rows.forEach(r => {
+    if (r.sheet !== target.sheet || r.section !== target.section || !r.car) return;
+    const m = r.car.match(/호차\s*(?:\(\s*C\d+\s*\))?\s*(.*)$/);
+    if (!m) return;
+    const pos = m[1].replace(/^\(\s*C\d+\s*\)\s*/, '').trim();
+    if (!pos || pos.length > 20 || /[,]|불가|추후|테스트/.test(pos)) return;
+    cnt[pos] = (cnt[pos] || 0) + 1;
+  });
+  return Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 5)
+    .map(p => ({ text: p, count: cnt[p] }));
+}
+
+
+{
+const PREFIX='NE PE-X';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k){try{return localStorage.getItem(k)||''}catch(e){return ''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const st={mcp:null,sample:null,rows:[],vals:{},carMap:{},blob:null,ocr:'',res:null,sel:null,loaded:false};
+
+$('worker').value=store.get('worker');
+function showWho(){const n=$('worker').value.trim();$('whoName').textContent=n||'이름을 입력해 주세요';const editing=document.activeElement===$('worker');
+  if(!n){$('whoView').classList.add('hid');$('worker').classList.remove('hid');}else if(!editing){$('whoView').classList.remove('hid');$('worker').classList.add('hid');}}
+$('whoEdit').onclick=()=>{$('whoView').classList.add('hid');$('worker').classList.remove('hid');$('worker').focus();};
+$('worker').onchange=()=>{store.set('workerManual','1');store.set('worker',$('worker').value.trim());$('worker').classList.add('hid');$('whoView').classList.remove('hid');showWho();};
+$('shT').onclick=()=>{const f=$('sheetBox').classList.toggle('fold');$('shT').textContent=f?'시트 미리보기 펼치기':'시트 미리보기 접기';};
+
+function flash(h,k){$('flash').innerHTML=h?`<div class="msg ${k||'er'}">${h}</div>`:'';}
+function busy(b,on,t){b.disabled=on;b.innerHTML=on?`<span class="spin"></span>${t}`:t;}
+function setStat(t,cls){$('stat').textContent=t;$('dot').className='dot '+(cls||'');}
+
+// Apps Script 웹앱 주소 (배포 → 배포 관리 → 웹 앱 URL). 구글 쿠키를 보내지 않으므로 계정·시크릿탭과 무관하게 동작
+const API='https://script.google.com/macros/s/AKfycbz9Pw2GFs1JLUFQ9nEhBxBiRGty_QfrIuI4APQp3VcwDO5qYN4WWI4sE2PNDh8L5S_H4w/exec';
+async function run(fn,arg){
+  const r=await fetch(API,{method:'POST',body:JSON.stringify({action:fn,payload:arg||{}}),credentials:'omit',redirect:'follow'});
+  if(!r.ok)throw new Error('서버 응답 '+r.status);
+  let j;try{j=await r.json();}catch(e){throw new Error('서버 응답을 읽지 못했습니다 (Apps Script를 새 버전으로 배포했는지 확인)');}
+  if(!j.ok)throw new Error(j.error||'서버 오류');
+  return j.data;
+}
+
+function errText(e){return '서버 오류: '+esc((e&&e.message)||e||'알 수 없음')+' · 잠시 후 다시 시도해 주세요.';}
+const hm=t=>`${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`;
+function applyData(d,at,cached){
+  const rows=[];st.vals=d.values;
+  Object.keys(d.values).forEach(n=>rows.push(...parseSheetValues(n,d.values[n])));
+  rows.forEach(r=>{const v=(st.vals[r.sheet][r.row-1])||[];r.date=v[4]||'';r.who=v[9]||'';});
+  st.rows=rows;st.carMap=buildCarMap(rows);st.loaded=true;st.sheetUrl=d.url;
+  setStat(`${cached?'저장된 데이터':'연결됨'} · S/N ${rows.length}개 · ${hm(new Date(at))} 기준${cached?' · 최신으로 갱신 중…':''}`,cached?'':'on');
+  $('empty').textContent='센서를 찾으면 해당 구역이 여기에 보입니다';
+  if(st.sel)renderSheet(st.sel.sheet,st.sel.section,st.sel.row);
+}
+async function loadSheets(){
+  $('reload').disabled=true;
+  if(!st.loaded){
+    // 지난번 받은 시트를 바로 보여주고(빠름) 뒤에서 최신으로 갱신. 기입 직전에는 서버가 해당 행을 다시 확인함
+    try{const c=JSON.parse(store.get('sheetCache')||'null');if(c&&c.d&&c.d.values)applyData(c.d,c.at,true);}catch(e){}
+    if(!st.loaded)setStat('시트 불러오는 중…');
+  }
+  try{
+    const d=await run('getSheetData');
+    const at=Date.now();applyData(d,at,false);
+    store.set('sheetCache',JSON.stringify({d,at}));
+  }catch(e){
+    if(st.loaded)setStat('저장된 데이터로 작업 중 · 갱신 실패','bad');
+    else{setStat('시트 연결 실패','bad');flash(errText(e));$('empty').textContent='시트를 불러오지 못했습니다.';}
+  }
+  $('reload').disabled=false;
+}
+$('reload').onclick=loadSheets;
+
+function renderSheet(sheet,sec,tgt,hit){
+  const list=st.rows.filter(r=>r.sheet===sheet&&r.section===sec);
+  $('shName').textContent=sheet;
+  $('shTitle').textContent=sec.replace(/\n/g,' / ')+` · ${list.length}개`;
+  $('empty').classList.add('hid');$('tbl').classList.remove('hid');
+  if(innerWidth<860&&hit){$('sheetBox').classList.remove('fold');$('shT').textContent='시트 미리보기 접기';}
+  $('tb').innerHTML=list.map(r=>`<tr id="r${r.row}" class="${r.row===hit?'hit':r.row===tgt?'tgt':''}"><td class="n">${r.row}</td><td class="s">${esc(r.sn)}</td><td>${esc(r.date)}</td><td class="f">${esc(r.car)}</td><td>${esc(r.who||'')}</td></tr>`).join('');
+  const el=$('r'+(hit||tgt));if(el){const tw=$('tw');tw.scrollTop=el.offsetTop-tw.clientHeight/2;}
+}
+
+/* ---------- 사진 ---------- */
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  flash('');
+  const img=new Image();img.src=URL.createObjectURL(f);await img.decode();
+  const k=Math.min(1,1600/Math.max(img.width,img.height));
+  const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  st.blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.82));
+  $('pv').src=URL.createObjectURL(st.blob);$('pv').style.display='block';
+  $('go').disabled=false;
+  st.codesP=readCodes(c);   // 사진 고르자마자 QR/DataMatrix를 휴대폰에서 미리 읽어 둠
+};
+
+const READ_PROMPT=`이 사진은 자동차 센서/전장품에 붙은 제품 라벨입니다. 라벨에 인쇄된 글자를 정확히 읽어 주세요.
+- 품번(예: 992M0-NA000, ACA08S026X), 하드웨어 버전, 시리얼 번호(예: 26G010046)를 구분하지 말고 라벨의 모든 글자 줄을 그대로 적으세요.
+- 숫자 0과 알파벳 O, 숫자 1과 알파벳 I를 문맥상 맞게 읽으세요.
+- 키보드 등 라벨이 아닌 배경 글자는 제외하세요.
+JSON만 답하세요: {"lines":["라벨 글자 줄", ...], "serial":"시리얼로 보이는 값 또는 빈 문자열"}`;
+
+/* 1차: 구글 글자 인식(서버) / 2차: 휴대폰 안에서 QR·바코드 읽기 */
+function blobToB64(b){return new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.readAsDataURL(b);});}
+async function readWithClaude(){
+  const r=await run('ocrPhoto',{imageBase64:await blobToB64(st.blob),mimeType:'image/jpeg'});
+  st.photoUrl=r.photoUrl||'';
+  return r.text||'';
+}
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('script'));document.head.appendChild(s);});}
+async function readCodes(canvas){
+  const out=[];
+  const bmp=canvas||await createImageBitmap(st.blob);
+  try{
+    if('BarcodeDetector' in window){
+      const d=new BarcodeDetector({formats:['qr_code','data_matrix','code_128','code_39']});
+      (await d.detect(bmp)).forEach(x=>out.push(x.rawValue));
+    }
+  }catch(e){}
+  if(!out.length){
+    try{
+      if(!window.ZXing)await loadScript('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js');
+      const hints=new Map();hints.set(ZXing.DecodeHintType.TRY_HARDER,true);
+      const reader=new ZXing.BrowserMultiFormatReader(hints);
+      const r=await Promise.race([reader.decodeFromImageUrl(URL.createObjectURL(st.blob)),new Promise((_,j)=>setTimeout(()=>j('timeout'),4000))]);
+      if(r)out.push(r.getText());
+    }catch(e){}
+  }
+  return out.join('\n');
+}
+$('go').onclick=async()=>{
+  if(!st.loaded){flash('시트를 아직 불러오지 못했습니다. 위의 새로고침을 눌러 주세요.','wr');return;}
+  if(!st.blob)return;
+  const msg=$('message').value;
+  const exactHit=t=>t&&findCandidates(st.rows,t,msg).some(c=>c.exact);
+  // 1) QR/DataMatrix (휴대폰 안에서, 보통 1초 이내)
+  busy($('go'),true,'QR 코드 읽는 중…');
+  let codes='';try{codes=await Promise.race([st.codesP||readCodes(),new Promise(r=>setTimeout(()=>r(''),5000))]);}catch(e){}
+  let text=codes?'[QR] '+codes:'',why='';
+  // 2) QR로 못 찾으면 글자 인식(서버, 수 초)
+  if(!exactHit(text)){
+    busy($('go'),true,'라벨 글자 읽는 중…');
+    try{const t=await readWithClaude();text=(t||'')+(text?'\n'+text:'');}
+    catch(e){why='글자 인식 오류: '+String((e&&e.message)||e).slice(0,120);}
+  }
+  busy($('go'),false,'S/N 찾기');
+  st.ocr=text;
+  if(text&&findCandidates(st.rows,text,msg).length){analyze(text);if(why)$('info').insertAdjacentHTML('beforeend',`<br><span style="font-size:12px">(글자 인식 실패 → QR로 찾음: ${esc(why)})</span>`);return;}
+  $('raw').textContent=text||'(읽은 글자 없음)';
+  flash(`사진에서 S/N을 찾지 못했습니다.${why?`<br><span style="font-size:12px">이유: ${esc(why)}</span>`:text?`<br><span style="font-size:12px">읽은 글자: ${esc(text.slice(0,120))}</span>`:''}<br>라벨(특히 맨 아랫줄 번호나 QR)이 화면 가운데 크게 나오게 다시 찍거나, 아래 "S/N 직접 입력"을 써 주세요.`,'wr');
+  $('manBox').open=true;
+};
+$('manGo').onclick=()=>{
+  if(!st.loaded){flash('시트를 아직 불러오지 못했습니다.','wr');return;}
+  const v=$('manual').value.trim();if(v){st.ocr=v;analyze(v);}
+};
+
+function analyze(text){
+  const c=findCandidates(st.rows,text,$('message').value);
+  const car=parseCar($('message').value,st.carMap);
+  st.res={candidates:c};
+  $('raw').textContent=text;
+  if(!c.length){flash('시트에서 일치하는 S/N을 찾지 못했습니다. 다시 찍거나 S/N을 직접 입력해 주세요.','wr');$('s2').classList.add('hid');$('manBox').open=true;return;}
+  flash('');
+  $('info').innerHTML=c[0].exact?`S/N <b>${esc(c[0].serial)}</b> 찾음`+(c.length>1?` · 같은 번호가 ${c.length}곳에 있어 품번으로 1순위를 골랐습니다`:''):'<span style="color:var(--wrInk)">정확히 일치하는 S/N이 없어 비슷한 번호를 보여드립니다. 라벨과 꼭 대조해 주세요.</span>';
+  $('cands').innerHTML=c.map((x,i)=>`<label class="cand${i?'':' sel'}" data-i="${i}"><input type="radio" name="cd" value="${i}"${i?'':' checked'}><div><div class="sn">${esc(x.serial)}${x.partHits.length?'<span class="badge">품번 일치</span>':''}</div><div class="meta">${esc(x.sectionLabel)}</div><div class="meta">${esc(x.sheet)} · ${x.row}행</div>${x.current?`<div class="cur">현재 기입값: ${esc(x.current)}</div>`:''}</div></label>`).join('');
+  document.querySelectorAll('input[name=cd]').forEach(el=>el.onchange=()=>pick(+el.value));
+  if(car){$('carNo').value=car.no??'';$('carCode').value=car.code||'';}
+  pick(0);
+  $('s2').classList.remove('hid');
+  if(innerWidth<860)$('s2').scrollIntoView({behavior:'smooth',block:'start'});
+}
+const CAM_POS=['전방','후방','LH 전측방','RH 전측방','LH 후측방','RH 후측방','전방 윈드쉴드'];
+const isCam=s=>!!s&&(s.sheet==='8C OMS'||/카메라|광각|윈드|CAMERA/i.test(s.section+' '+s.category));
+function pick(i){
+  st.sel=st.res.candidates[i];
+  document.querySelectorAll('.cand').forEach(el=>el.classList.toggle('sel',+el.dataset.i===i));
+  const cam=isCam(st.sel);
+  const p=st.sel.positions||[];
+  // 같은 구역에서 쓰던 위치 + (카메라면) 기본 위치 목록, 중복 제거
+  const opts=[...p.map(x=>x.text)];
+  if(cam&&!/OMS|실내|룸미러|필러/i.test(st.sel.section))CAM_POS.forEach(x=>{if(!opts.includes(x))opts.push(x);});
+  $('chips').className='chips'+(cam?' cam':'');
+  $('chips').innerHTML=opts.map(x=>`<button type="button" class="chip" data-v="${esc(x)}">${esc(x)}</button>`).join('');
+  document.querySelectorAll('.chip').forEach(ch=>ch.onclick=()=>{$('pos').value=ch.dataset.v;upd();});
+  $('posLabel').innerHTML=cam?'장착 위치 <span class="req">(카메라는 꼭 선택)</span>':'장착 위치 (선택)';
+  // 구역 대부분이 같은 위치(예: 윈드실드)면 미리 채움 — 전방/후방이 섞인 광각 카메라 등은 비워 둠
+  const tot=p.reduce((a,x)=>a+x.count,0);
+  $('pos').value=p[0]&&p[0].count/tot>=.7?p[0].text:'';
+  $('confirm').innerHTML='';
+  renderSheet(st.sel.sheet,st.sel.section,st.sel.row);
+  upd();
+}
+function valTxt(){const n=$('carNo').value.trim(),c=$('carCode').value.trim().toUpperCase(),p=$('pos').value.trim();return n?formatCarValue(PREFIX,n,c,p):'';}
+function upd(){
+  document.querySelectorAll('.chip').forEach(ch=>ch.classList.toggle('on',ch.dataset.v===$('pos').value.trim()));
+  const v=valTxt();
+  const needPos=isCam(st.sel)&&!$('pos').value.trim();
+  $('val').textContent=!v?'호차를 입력하세요':needPos?'장착 위치를 골라 주세요 (전방/후방/전측방/후측방…)':`${st.sel.sheet} F${st.sel.row} ← ${v}`;
+  $('commit').disabled=!v||needPos;
+}
+$('carNo').oninput=()=>{const n=parseInt($('carNo').value,10);if(st.carMap[n])$('carCode').value=st.carMap[n];upd();};
+$('carCode').oninput=upd;$('pos').oninput=upd;
+
+/* ---------- 기입 ---------- */
+$('commit').onclick=()=>commit(false);
+async function commit(ow){
+  const s=st.sel,v=valTxt();
+  if(!s||!v)return;
+  if(!$('worker').value.trim()){flash('작업자 이름을 입력해 주세요.','wr');$('whoEdit').click();return;}
+  store.set('worker',$('worker').value.trim());
+  busy($('commit'),true,'기입 중…');$('confirm').innerHTML='';
+  try{
+    const who=$('worker').value.trim();
+    const res=await run('commit',{sheet:s.sheet,row:s.row,serial:s.serial,section:s.section,sectionLabel:s.sectionLabel,
+      carNo:$('carNo').value.trim(),carCode:$('carCode').value.trim(),position:$('pos').value.trim(),
+      overwrite:ow,worker:who,message:$('message').value});
+    busy($('commit'),false,'시트에 기입');
+    if(res.needConfirm){
+      $('confirm').innerHTML=`<div class="msg wr">이 S/N에는 이미 <b>${esc(res.before)}</b> 이(가) 적혀 있습니다. 덮어쓸까요?</div><button class="btn w" id="ow">덮어쓰기</button><div style="height:8px"></div>`;
+      $('ow').onclick=()=>commit(true);return;
+    }
+    const r=st.rows.find(x=>x.sheet===res.sheet&&x.row===res.row);if(r){r.car=res.value;r.who=who;}
+    renderSheet(s.sheet,s.section,null,res.row);
+    $('s1').classList.add('hid');$('s2').classList.add('hid');
+    $('done').innerHTML=`<div class="msg ok">✓ 시트에 기입했습니다<br><b>${esc(res.sheet)}</b> ${res.row}행 · S/N ${esc(s.serial)}<br>→ ${esc(res.value)}${res.before?`<br>이전 값: ${esc(res.before)}`:''}<br>작업자: ${esc(who)} (J열)<br><span id="photoStat">${st.blob?'사진 저장 중…':'사진 없음'}</span><br><span style="font-size:12px">설치기록 탭에도 남겼습니다.</span></div>`;
+    $('s3').classList.remove('hid');window.scrollTo(0,0);
+    if(st.blob){
+      // 사진은 뒤에서 저장 — 그동안 다음 센서 작업을 계속해도 됨
+      const blob=st.blob;
+      blobToB64(blob).then(b64=>run('savePhoto',{sheet:res.sheet,row:res.row,carNo:$('carNo').value.trim(),value:res.value,worker:who,logRow:res.logRow,imageBase64:b64,mimeType:'image/jpeg'}))
+        .then(p=>{const el=$('photoStat');if(el)el.textContent='사진: '+p.photoName;})
+        .catch(e=>{const el=$('photoStat');if(el)el.textContent='사진 저장 실패: '+String((e&&e.message)||e).slice(0,80)+' (기입은 완료됨)';});
+    }
+  }catch(e){
+    busy($('commit'),false,'시트에 기입');
+    flash('기입하지 못했습니다: '+esc((e&&e.message)||e)+'<br>새로고침해서 F열을 확인한 뒤 다시 눌러 주세요.');
+  }
+}
+function resetPhoto(){st.photoUrl='';st.blob=null;st.ocr='';st.res=null;st.sel=null;$('file').value='';$('pv').style.display='none';$('manual').value='';$('go').disabled=true;['s2','s3'].forEach(i=>$(i).classList.add('hid'));$('s1').classList.remove('hid');flash('');}
+$('next').onclick=()=>{const m=$('message').value.match(/^\s*\d+\s*호\s*차/);$('message').value=m?m[0]+' ':'';resetPhoto();};
+$('reset').onclick=()=>{$('message').value='';$('carNo').value='';$('carCode').value='';resetPhoto();};
+
+/* ---------- 연결 ---------- */
+$('aiStat').textContent='';
+if(!('BarcodeDetector' in window))loadScript('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js').catch(()=>{});
+showWho();
+loadSheets();
+}
+</script>
+</body>
+</html>
